@@ -39,7 +39,7 @@ def calculate_internal_repetition(
     for a single document.
 
     It looks for repeated n-grams ("template phrases") in a range
-    adapted for microblogging (n=4 to 6).
+    adapted for microblogging (n=2 to 3).
 
     It calculates this as the "repetition rate":
     Rate = (Total N-grams - Unique N-grams) / Total N-grams
