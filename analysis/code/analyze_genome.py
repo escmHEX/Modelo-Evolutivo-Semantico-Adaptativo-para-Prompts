@@ -1,6 +1,8 @@
 import glob
 import json
 import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
 from pathlib import Path
 from collections import Counter
 
@@ -8,9 +10,9 @@ from collections import Counter
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parent.parent
 
-# Definitive Path
+# Definitive Path (MESAP)
 DEFINITIVE_PATH = PROJECT_ROOT / "experiments" / "exec" / "final_runs"
-# Preliminary Path
+# Preliminary Path (MDPI)
 PRELIMINARY_PATH = Path("/home/colossus/LLM/MDPI-EVOLMD/experiments archives/exp_memoria/exec_preliminar")
 
 # Filenames
@@ -22,6 +24,19 @@ TEXT_MAPPING = {
     "brother just look italy": "Texto 1",
     "this quarantine has kicked": "Texto 2",
     "update our action center": "Texto 3"
+}
+
+# --- VISUAL CONFIGURATION ---
+COLOR_PALETTE = {
+    "Preliminar": "#d62728",  # Rojo
+    "Definitiva": "#1f77b4"   # Azul
+}
+
+# --- TRANSLATION MAPPING FOR CHARTS ---
+# Ensures labels are grammatically correct in Spanish
+LABEL_MAPPING = {
+    "Role": "Roles",
+    "Topic": "Tópicos"
 }
 
 def identify_text(ref_content):
@@ -97,7 +112,7 @@ def process_implementation(base_path, impl_name, json_filename):
 
 def analyze_diversity(df):
     """
-    Aggregates data to calculate richness statistics and Top-5 lists.
+    Aggregates data to calculate richness statistics and Top-3 lists.
     """
     summary_rows = []
     
@@ -108,33 +123,63 @@ def analyze_diversity(df):
         values = group_data["Value"].tolist()
         
         # Metrics
-        total_count = len(values)
-        unique_count = len(set(values)) # The key metric for Richness
+        unique_count = len(set(values)) # Key metric for Richness
         
-        # Top 5 Most Frequent
+        # Top 3 Most Frequent
         counter = Counter(values)
-        top_5 = counter.most_common(5)
+        top_3 = counter.most_common(3)
         # Format as string: "role1 (count), role2 (count)..."
-        top_5_str = ", ".join([f"{k} ({v})" for k, v in top_5])
+        top_3_str = ", ".join([f"{k} ({v})" for k, v in top_3])
         
         summary_rows.append({
             "Text_ID": text_id,
             "Attribute": item_type,
             "Implementation": impl,
-            "Total_Items": total_count,
-            "Unique_Items": unique_count, # This goes to your table
-            "Top_5_Frequent": top_5_str   # This goes to your analysis text
+            "Unique_Items": unique_count,
+            "Top_3_Frequent": top_3_str
         })
         
     return pd.DataFrame(summary_rows)
+
+def plot_counts(df, item_type, output_file):
+    """Generates a bar chart comparing Unique Items with Correct Spanish Labels."""
+    subset = df[df["Attribute"] == item_type]
+    
+    if subset.empty:
+        return
+
+    # Get the correct Spanish plural label
+    label_text = LABEL_MAPPING.get(item_type, item_type + "s")
+
+    plt.figure(figsize=(10, 6))
+    sns.set_style("whitegrid")
+    
+    # Bar Plot
+    sns.barplot(
+        data=subset,
+        x="Text_ID",
+        y="Unique_Items",
+        hue="Implementation",
+        palette=COLOR_PALETTE
+    )
+    
+    plt.title(f"Comparativa de {label_text}", fontsize=16)
+    plt.xlabel("Texto de Referencia", fontsize=12)
+    plt.ylabel(f"Cantidad de {label_text} Únicos", fontsize=12)
+    plt.legend(title="Implementación")
+    plt.tight_layout()
+    
+    plt.savefig(output_file, dpi=300)
+    print(f"✅ Chart saved: {output_file}")
+    plt.close()
 
 # --- MAIN ---
 
 def main():
     print(">>> Starting Genome Analysis (Roles & Topics)...")
     
-    data_prelim = process_implementation(PRELIMINARY_PATH, "Preliminary", JSON_FILE_PRELIM)
-    data_def = process_implementation(DEFINITIVE_PATH, "Definitive", JSON_FILE_DEF)
+    data_prelim = process_implementation(PRELIMINARY_PATH, "Preliminar", JSON_FILE_PRELIM)
+    data_def = process_implementation(DEFINITIVE_PATH, "Definitiva", JSON_FILE_DEF)
     
     full_data = data_prelim + data_def
     
@@ -147,18 +192,25 @@ def main():
     # Analyze
     summary_df = analyze_diversity(df_raw)
     
-    # Sort for clean reading (Text -> Attribute -> Implementation)
+    # Sort for clean reading
     summary_df = summary_df.sort_values(by=["Text_ID", "Attribute", "Implementation"])
     
-    # Save to CSV
+    # Generate Charts
+    plot_counts(summary_df, "Role", "chart_unique_roles.png")
+    plot_counts(summary_df, "Topic", "chart_unique_topics.png")
+    
+    # Save CSV
     output_file = "genome_analysis_table.csv"
+    # Remove Total_Items if it exists (it's not generated in analyze_diversity, but just in case)
+    if "Total_Items" in summary_df.columns:
+        summary_df = summary_df.drop(columns=["Total_Items"])
+
     summary_df.to_csv(output_file, index=False)
     
     print("\n" + "="*60)
     print(f"✅ Analysis Complete. Saved to: {output_file}")
     print("="*60)
-    # Print a preview of the most important columns
-    print(summary_df[["Text_ID", "Attribute", "Implementation", "Unique_Items", "Top_5_Frequent"]].to_string())
+    print(summary_df.to_string())
 
 if __name__ == "__main__":
     main()
