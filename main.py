@@ -8,6 +8,7 @@ from pathlib import Path
 from utils.setup import setup_experiment
 from utils.saving import save_population_to_json
 from utils.saving import save_parameters_to_json
+from utils.saving import append_population_history_jsonl
 from ga.reporting import get_fitness_stats
 
 
@@ -126,6 +127,7 @@ async def main():
     gen0_stats = get_fitness_stats(evaluated_pop_gen0)
     append_metrics_to_csv(output_dir, 0, gen0_stats, gen0_total_time)
     save_population_to_json(evaluated_pop_gen0, output_dir / "population_gen_0.json")
+    append_population_history_jsonl(output_dir, 0, evaluated_pop_gen0)
     
     print(f"   → Gen 0 evaluated. Avg Fitness: {gen0_stats['mean']:.4f}")
     

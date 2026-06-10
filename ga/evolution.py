@@ -11,6 +11,7 @@ from agents.llm_agent import LLMAgent
 from metrics.fitness import evaluate_population_fitness
 from ga.reporting import get_fitness_stats, check_stagnation
 from utils.saving import append_metrics_to_csv
+from utils.saving import append_population_history_jsonl
 
 # Import Semantic Operators
 from agents.crossover_agent import semantic_crossover
@@ -188,6 +189,7 @@ async def run_evolution(
             stats=stats,
             duration_sec=gen_time
         )
+        append_population_history_jsonl(output_dir, g, current_population)
 
         print(f"   Generation {g} complete. Time: {gen_time:.2f}s")
         print(f"   Stats: Avg Fitness: {stats['mean']:.4f} | Max Fitness: {stats['max']:.4f}")

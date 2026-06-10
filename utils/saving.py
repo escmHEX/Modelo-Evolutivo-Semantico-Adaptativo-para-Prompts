@@ -1,6 +1,7 @@
 # utils/saving.py
 import json
 import csv
+import os
 from pathlib import Path
 from typing import List, Dict, Any
 from ga.genome import Individual
@@ -12,6 +13,24 @@ def save_population_to_json(population: List[Individual], file_path: Path):
     file_path.parent.mkdir(parents=True, exist_ok=True)
     with open(file_path, "w", encoding="utf-8") as f:
         json.dump(population, f, indent=2, ensure_ascii=False)
+
+def append_population_history_jsonl(output_dir: Path, generation: int, population: List[Individual]):
+    """
+    Appends one evaluated population snapshot for external comparators.
+    Disabled by default to preserve the native experiment output surface.
+    """
+    if os.environ.get("COMPARATOR_EXPORT_HISTORY") != "1":
+        return
+
+    history_path = output_dir / "population_history.jsonl"
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "generation": int(generation),
+        "count": len(population),
+        "population": population,
+    }
+    with open(history_path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(payload, ensure_ascii=False) + "\n")
 
 def append_metrics_to_csv(
     output_dir: Path,
